@@ -6,9 +6,11 @@ which skill of the pack fits which job, and the rules that hold without one.
       Print the note. Claude Code adds a SessionStart hook's stdout to the
       session's context. Exit 0, also when the pack is half installed.
 
-  session_hook.py enable --settings <project>/.claude/settings.json
+  session_hook.py enable [--if-no-hooks] --settings <project>/.claude/settings.json
       Add the hook to that settings file (created when absent). Idempotent:
-      an earlier entry of this hook is replaced, every other setting is kept.
+      an earlier entry of this hook is replaced, every other setting is kept,
+      and the file keeps its indent. --if-no-hooks changes nothing when the
+      project already defines hooks of its own (its tests may pin them).
 
   session_hook.py disable --settings <project>/.claude/settings.json
       Remove this hook's entry, and the containers it leaves empty.
@@ -20,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -71,14 +72,11 @@ def note() -> str:
     return NOTE.format(version=version, binding=state, rules=shown(KIT / "rules"))
 
 
-def interpreter(platform: str = os.name) -> str:
-    """Windows installs Python as python (python3 is often the Store stub); POSIX as python3."""
-    return "python" if platform == "nt" else "python3"
-
-
-def command(platform: str = os.name) -> str:
+def command() -> str:
+    """python3 first (POSIX), python next (Windows, where python3 is often missing or the Store stub).
+    Claude Code runs hooks in bash on every platform, Git Bash on Windows, so || works."""
     script = '"$CLAUDE_PROJECT_DIR/.claude/skills-pack/orchestrate-delivery/scripts/session_hook.py"'
-    return f"{interpreter(platform)} {script} print"
+    return f"python3 {script} print 2>/dev/null || python {script} print"
 
 
 def ours(entry: object) -> bool:
@@ -96,18 +94,33 @@ def load(settings: Path) -> dict:
     return data
 
 
-def save(settings: Path, data: dict) -> None:
+def indent_of(settings: Path) -> str | int:
+    """The indent of the file's first indented line, so a rewrite does not reformat the file."""
+    text = settings.read_text(encoding="utf-8") if settings.exists() else ""
+    for line in text.splitlines()[1:]:
+        lead = line[:len(line) - len(line.lstrip())]
+        if lead:
+            return lead
+    return 2
+
+
+def save(settings: Path, data: dict, indent: str | int = 2) -> None:
     settings.parent.mkdir(parents=True, exist_ok=True)
-    settings.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    settings.write_text(json.dumps(data, indent=indent) + "\n", encoding="utf-8")
 
 
-def enable(settings: Path, platform: str = os.name) -> str:
+def enable(settings: Path, if_no_hooks: bool = False) -> str:
     data = load(settings)
+    indent = indent_of(settings)
+    own = [e for group in data.get("hooks", {}).values() for e in group if not ours(e)]
+    if if_no_hooks and own:
+        return (f"session hook not added: {settings} has its own hooks; "
+                "add it with install.sh --enable-session-hook if the project allows it")
     hooks = data.setdefault("hooks", {})
     starts = [e for e in hooks.get("SessionStart", []) if not ours(e)]
-    starts.append({"matcher": MATCHER, "hooks": [{"type": "command", "command": command(platform)}]})
+    starts.append({"matcher": MATCHER, "hooks": [{"type": "command", "command": command()}]})
     hooks["SessionStart"] = starts
-    save(settings, data)
+    save(settings, data, indent)
     return f"session hook enabled: {settings}"
 
 
@@ -118,13 +131,14 @@ def disable(settings: Path) -> str:
     after = [e for e in before if not ours(e)]
     if len(after) == len(before):
         return f"session hook not present: {settings}"
+    indent = indent_of(settings)
     if after:
         hooks["SessionStart"] = after
     else:
         hooks.pop("SessionStart")
     if not hooks:
         data.pop("hooks")
-    save(settings, data)
+    save(settings, data, indent)
     return f"session hook disabled: {settings}"
 
 
@@ -135,7 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("print")
     for name in ("enable", "disable"):
-        sub.add_parser(name).add_argument("--settings", required=True, type=Path)
+        cmd = sub.add_parser(name)
+        cmd.add_argument("--settings", required=True, type=Path)
+    sub.choices["enable"].add_argument("--if-no-hooks", action="store_true")
     try:
         args = parser.parse_args(argv)
     except SystemExit as e:
@@ -144,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         print(note(), end="")
         return 0
     try:
-        print(enable(args.settings) if args.action == "enable" else disable(args.settings))
+        print(enable(args.settings, args.if_no_hooks) if args.action == "enable" else disable(args.settings))
     except ValueError as e:  # json.JSONDecodeError is a ValueError
         print(f"cannot use {args.settings}: {e}", file=sys.stderr)
         return 2
