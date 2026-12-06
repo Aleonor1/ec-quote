@@ -1,0 +1,333 @@
+# Project binding
+
+The single per-project configuration file for the Claude skills pack. Every skill reads a fact from here; nothing is hardcoded in a skill body. Fill each field. Write `(None)` where the project has nothing, and keep the heading — skills look sections up by heading.
+
+Two families of skills read this file:
+
+- **orchestrate-delivery** (the delivery coordinator and its role skills, including ui-test) — reads everything below except `## Skills pack`.
+- **create-spec** and **project-overview** — read `## Identity`, `## Gates`, `## Documentation`, and `## Skills pack`.
+- **release**, **security-audit**, **retro** — read Identity, Gates, UI testing, Sessions, and their own section under `## Skills pack`.
+- **fix** — reads what orchestrate-delivery reads, plus `## Skills pack → Spec authoring` and `→ Bug fixing`.
+- **rnd** and **build** — read everything, including `## Coverage`, `## UI testing`, `## Epic delivery`, `## Models`, and `## Skills pack → Research and design`.
+- Every coordinator (orchestrate-delivery, ship, build, fix) reads `## Models` when it starts a session and `## Epic delivery → Budget: tokens` for the run's token budget.
+
+Replace every `<placeholder>`.
+
+## Identity
+
+| | |
+| --- | --- |
+| Repository | `<owner>/<name>` |
+| Base branch | `<branch, e.g. main>` |
+| Human | `<the person whose words count as approval>` |
+| Ticket key pattern | `<e.g. story-123, PROJ-45>` |
+| Kit root | `<path to this pack's install dir: RELATIVE (e.g. .claude/skills-pack) when .claude/ is committed; ABSOLUTE in the main checkout when it is not, because worktree sessions see only committed files>` |
+
+## Tracker
+
+How a session reads and writes a ticket. Reads need no approval. Writes follow `rules/human-approval-gate.md`, except the routine writes a standing approval covers. When the tracker is spec files on disk, say so and give the folder.
+
+| Operation | How |
+| --- | --- |
+| Read a ticket (acceptance criteria, status, assignee, parent, links) | `<tool, command, or "read the spec file at <folder>/<pattern>">` |
+| Read available transitions | `<tool/command, or "lifecycle is fixed: In Progress → In Review → Done">` |
+| Assign | `<tool/command, or "a Status: note in the spec">` |
+| Transition one step | `<tool/command, or "edit the Status: note; Done also moves the file to <done folder>">` |
+| Comment | `<tool/command, or "append under a ## Delivery log heading">` |
+| Create a follow-up ticket | `<tool/command, or "write a new spec file with the next free id">` |
+| Status names | In Progress: `<name>` · In Review: `<name>` · Done: `<name>` |
+| Acceptance-criteria field | `<where the verbatim criteria live>` |
+
+## Repository
+
+`Host` picks the defaults: `github` (the `gh` CLI or a GitHub connector), `gitlab` (`glab`), or `local` (`scripts/local_pr.py` from the kit root: pull requests kept in the git common dir, shared by every worktree; for a dry run, a repository without host access, or a token that cannot open pull requests). With `local`, every row below is the matching `local_pr.py` command, nothing is pushed, and CI is the gates the sessions run, recorded with `local_pr.py check`.
+
+| Operation | How |
+| --- | --- |
+| Host | `<github | gitlab | local>` |
+| Read a pull request (head, reviews, threads, checks) | `<tool or command>` |
+| Open a pull request | `<tool or command>` |
+| Post a comment review | `<tool or command — author sessions post comment reviews, not approve/request-changes>` |
+| Reply to and resolve a review thread | `<tool or command>` |
+| Dismiss this session's own earlier change-request | `<tool or command, or (None)>` |
+| Commit subject | `<KEY> <why, imperative, one line>` |
+| Pull-request title | `<same shape, or the project's own>` |
+| Pull-request body, required sections | Summary. Acceptance criteria addressed. Gate results (command + observed). Documentation rows satisfied or N/A. Hand-over, or (None). |
+| Release note | `<path pattern, or (None)>` |
+| Protected paths | `<paths a ticket must not edit, or (None)>` |
+| Areas this human does not own | `<CI, infra, repo/org settings, secrets — or (None). A ticket needing these is a hand-over.>` |
+| Automated review comments | `<who else comments on a PR, and that those threads are findings too, or (None)>` |
+| Attribution line | `<the line appended to a review, PR body, and ticket comment>` |
+
+## Colliding ids
+
+Ids two open PRs can claim without a textual conflict; the later merge renumbers.
+
+`<list, or (None)>`
+
+## Sessions
+
+How sessions are started and messaged. Pick a profile from `rules/session-runtimes.md`; its table is the default for every row below. Override a row only when this runtime differs.
+
+| Capability | This environment |
+| --- | --- |
+| Profile | `<claude-code-agents | remote-sessions | sequential>` |
+| Start a session | `<from the profile, e.g. Agent tool, isolation: worktree, run_in_background: true, name: <role>-<key>>` |
+| Message a session | `<from the profile, e.g. SendMessage to: <role>-<key>>` |
+| Read a transcript | `<from the profile, e.g. the agent's last message arrives in the completion notification>` |
+| Find a session that discussed a PR | `<from the profile, e.g. ListAgents, or the run ledger>` |
+| Peer messaging | `<hub and spoke (handoff blocks relayed by the coordinator) | direct>` |
+| Start refusal | `<None | starts from a turn the human did not begin are refused: pre-start every session>` |
+| Wait | Sessions message the coordinator when they finish. Do not poll. |
+
+| | |
+| --- | --- |
+| Notes folder | `<RELATIVE path to a scratch dir shared by one run, gitignored, or (None)>` |
+| Worktree base | Pass the base branch; every brief branches from the remote base. |
+| Worktree bootstrap | `<one command that makes a fresh worktree runnable fast, run before Install: e.g. ln -s <main checkout>/node_modules node_modules && [ -z "$(git diff --name-only HEAD origin/<base> -- package-lock.json)" ] || npm ci; or (None) to run Install every time. See rules/throughput.md>` |
+
+## Models
+
+Which model each session the coordinator starts runs on (`rules/model-selection.md`). Names are the ones the runtime's session-start tool accepts (`model:` in Claude Code's Agent tool). `inherit` means the coordinator's own model.
+
+| | |
+| --- | --- |
+| Large | `opus` |
+| Standard | `sonnet` |
+| Small | `haiku` |
+| Implementer | `standard` (large under the rule's move-up conditions) |
+| QA | `standard` |
+| UI test | `small` (standard for long journeys) |
+| Code review | `standard` (large under the rule's move-up conditions) |
+| Epic review | `large` |
+| Epic UI test | `standard` |
+| Fixed | `<roles that always run one named model regardless of the rule, e.g. review: opus; or (None)>` |
+
+## Shared environment
+
+`<One machine/stack shared by every session, or (None).>`
+
+When sessions share a machine:
+
+| | |
+| --- | --- |
+| Lock | `scripts/heavy-run-lock.sh` from the kit root. Set `HEAVY_RUN_LOCK_DIR` to one dir every session uses (relative to the kit root or an absolute per-machine path set at install time). |
+| Heavy commands | `<full unit suite, integration, e2e, image builds, anything binding shared ports>` |
+| While the lock is held by someone else | A session may run only the test files its change touches, and rely on CI for the full suite, saying so in the PR body. E2e is never skipped this way. |
+| Do not | `<restart the machine; kill by name. Kill only pids in your own worktree.>` |
+| Contention | `<which failures mean the stack was busy — timeouts, port-in-use, DB-busy — re-run under the lock>` |
+
+When `(None)`, no session takes the lock.
+
+## Conflict check
+
+```bash
+git fetch origin <base> <branch>
+git merge-tree --write-tree --name-only origin/<base> origin/<branch>
+```
+
+Any line after the first names a conflicting file. Also compare Colliding ids.
+
+## Gates
+
+| Gate | Command |
+| --- | --- |
+| Install | `<command>` |
+| Lint | `<command, or (None)>` |
+| Types | `<command, or (None)>` |
+| Unit | `<command>` |
+| Integration | `<command, or (None)>` |
+| End-to-end | `<command, or (None)>` |
+| Bring the stack up | `<command, or (None)>`. Starts in the background and returns once the app answers; never a foreground dev server |
+| Gate timeout | `unit 15m, integration 20m, end-to-end 30m, idle 10m` (applied by scripts/run_gate.py: `--timeout`, `--idle`) |
+| How gates run | `python3 <kit root>/orchestrate-delivery/scripts/run_gate.py --timeout <s> --tail <Output tail> -- <command>`; heavy ones through `heavy-run-lock.sh run <owner> -- <command>`, which wraps it |
+| Output tail | `40` (lines of gate output a session keeps in its context; the full log goes to `RUN_GATE_LOG_DIR=<notes folder>/<KEY>/logs`. `0` prints everything) |
+
+## Coverage
+
+Read by `rules/test-quality-gate.md`. Every pull request clears it on top of the Gates.
+
+| | |
+| --- | --- |
+| Coverage command | `<runs the full unit + integration suite with coverage and writes ONE report, e.g. npx vitest run --coverage --coverage.all, or pytest --cov=src --cov-branch --cov-report=xml>` |
+| Report path | `<lcov .info or Cobertura XML written by that command, e.g. coverage/lcov.info, coverage.xml>` |
+| Source globs | `<files that count as source, e.g. src/**, server/src/**, client/src/** (a changed file matching these but absent from the report is uncovered)>` |
+| Exclude globs | `<e.g. **/*.test.*, **/*.spec.*, **/migrations/**, **/*.d.ts, **/generated/** , or (None)>` |
+| Diff minimum | `95` (percent of changed lines and branches) |
+| Global target | `95` (percent; the ratchet climbs to it) |
+| Baseline file | `.coverage-baseline.json` (committed; only moves up) |
+| Full test command for the flake check | `<the command run twice, e.g. npm test>` |
+| Runs | `2` |
+| Gate command | `python3 <kit root>/orchestrate-delivery/scripts/coverage_gate.py --report <Report path> --base origin/<base or epic branch> --baseline <Baseline file> --diff-min <Diff minimum> --target <Global target> --include <each Source glob> --exclude <each Exclude glob>` |
+| CI job | `<the CI workflow/job that runs the same gate on every PR, or (None) when only sessions run it>` |
+
+## UI testing
+
+Read by `skills/ui-test/SKILL.md`. `(None)` in Run for disables the UI-test session.
+
+| | |
+| --- | --- |
+| Run for | `<"tickets with a UI section" (default), "always", or (None)>` |
+| App URL | `<where the running stack serves the UI, e.g. http://localhost:5173>` |
+| Bring the stack up | `<command, usually the same as Gates → Bring the stack up>` |
+| Browser mode | `<headless (cloud and CI; you see screenshots and report.html) | headed (a visible window on your machine) | built-in browser (the Claude desktop app pane, you watch live)>` |
+| Login URL | `<path of the sign-in form, e.g. /login, or auto>` |
+| Seed | `<command that loads deterministic test data, or (None)>` |
+| Test accounts by role | `<role: env var names holding its login, e.g. admin: E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD. Never literal passwords here.>` |
+| Playwright install | `npx playwright install --with-deps chromium` |
+| Browsers | `chromium` (add firefox, webkit if the product supports them) |
+| Viewports | `1440x900, 390x844` |
+| Language | `<UI language(s) to check copy in, e.g. ro>` |
+| Accessibility | `axe: serious and critical are findings` |
+| End-to-end folder | `<where committed Playwright specs live, e.g. e2e/>` |
+| Evidence folder | `<RELATIVE, gitignored, e.g. .claude/skills-pack/.run-notes/evidence>` |
+| UI map | `<End-to-end folder>/UI-MAP.md` (written by onboard-project, read by ui-test) |
+| Walk command | `node <kit root>/orchestrate-delivery/scripts/ui-walk.mjs --url <App URL> --out <Evidence folder>/walk --role <each role> --viewports <Viewports>` |
+
+## Epic delivery
+
+Read by `build`. A story merges into its epic branch under the run's standing approval; the epic merges into the base only by the human.
+
+| | |
+| --- | --- |
+| Epic branch prefix | `epic/` |
+| Merge a story into the epic branch | `<tool or command, e.g. gh pr merge <N> --merge --repo <owner>/<name>>` |
+| Story state after merging into the epic | `<Done, or a named state, e.g. "Merged to epic">` |
+| Max review rounds per story | `5` (then the story stops and goes to the human) |
+| Budget: sessions | `<maximum agent sessions started per build, e.g. 40; 0 = no limit>` |
+| Budget: hours | `<maximum ACTIVE hours per build, e.g. 24; 0 = no limit. A pause (runtime limit, sleeping machine) does not count: a gap between ledger writes counts at most 60 minutes>` |
+| Budget: fix stories | `<maximum fix stories the epic verification may add, e.g. 5>` |
+| Budget: tokens | `600000` (tokens for the whole run, coordinator and every session; `rules/token-budget.md`. At 85% nothing new starts) |
+| Tokens per session estimate | `40000` (charged to a session until the runtime reports its real count) |
+| Max parallel stories | `<stories in flight at once, bounded by the machine, e.g. 4; 0 = no cap>` |
+| Early start | `on dependency PR open` (default: a story starts when its dependencies have an open pull request with no failing verdict; `rules/throughput.md`) or `after merge` |
+| Fast track | `<effort values whose stories get one verifier session (QA folded into review), e.g. LOW, SMALL; or (None). Never for UI, auth, payments, data, or fix stories>` |
+| Ledger | `<notes folder>/<EPIC-KEY>/ledger.json`, written through `scripts/ledger.py` |
+| Epic ticket | `<how the tracker represents an epic/parent, or "the design document is the epic">` |
+
+## Obligations
+
+Rows the implementer satisfies or marks N/A, on top of the gates.
+
+`<extra rows, or (None). Default: secrets not logged, failure behaviour stated, config from env, nothing shared kept only on local disk.>`
+
+## Documentation
+
+Surfaces a change updates.
+
+| Surface | Where | Required when |
+| --- | --- | --- |
+| `<name>` | `<path>` | `<always, or the condition>` |
+
+## Document review
+
+Document types that get `skills/co-review/SKILL.md`. `(None)` means code review only.
+
+`<PRD, RFC, design doc, ADR — or (None)>`. Verdict written to: `<path pattern>`.
+
+## Definition of Ready
+
+A ticket is ready when all hold. `create-spec` enforces these before writing; `lookup-ticket` reports which fail.
+
+1. The problem is stated as behaviour, not as a file to edit.
+2. Acceptance criteria are present and each can be shown true or false.
+3. The scope names what is in and what is out.
+4. Dependencies and linked designs are named, or there are none.
+5. An open decision that would change the design is named, or there is none.
+
+## Severity
+
+Use `rules/severity-and-gates.md` as written. Local synonyms if a host tool needs them: Blocking → `<Blocker>`, Major → `<Major>`, Minor → `<Minor>`. A Note is never an inline comment.
+
+## Reserved decisions
+
+The human keeps these even under a standing approval: merging into the base branch (a story merging into its epic branch is allowed when the `build` run's standing approval names it), a deploy, lowering the coverage baseline, repo/org settings, secrets, credentials, apps, an architectural change, a change that moves an acceptance criterion, an irreversible delete, and anything they add when approving. Standing approval is whatever the human says in that conversation; not filled here in advance.
+
+---
+
+## Skills pack
+
+Facts the `create-spec` and `project-overview` skills read. (orchestrate-delivery does not read this section.)
+
+### Spec authoring (create-spec)
+
+| | |
+| --- | --- |
+| Spec folder (new specs) | `<folder for new/pending specs, e.g. specs/todo/>` |
+| Done folder | `<folder specs move to when complete, e.g. specs/done/, or (None) if specs stay in place>` |
+| Spec filename pattern | `<e.g. story-<N>-<kebab-slug>.md>` |
+| Next-id rule | `<how to pick the next id, e.g. "highest story-<N> across both folders + 1">` |
+| Frontmatter fields | `<the YAML keys every spec carries, e.g. id, title, effort, sprint (sprint optional)>` |
+| Effort values | `<allowed values, e.g. LOW | SMALL | MEDIUM | HIGH | LARGE, or (None)>` |
+| Always-present sections | `<sections every spec has, e.g. Summary, User Story, Scope, Acceptance Criteria>` |
+| Optional layer sections | `<sections included only when the feature touches that layer, e.g. Database Schema, API Design, Technical Notes, UI Notes, Dependencies, Hand-over>` |
+| Migration pattern | `<where/how schema changes land, e.g. "a migrate*() function in server/src/db.ts, idempotent ALTER TABLE in try/catch, no version table" — or (None)>` |
+| Startup env validation | `<where required env vars are validated, e.g. server/src/env.ts — or (None)>` |
+| Architecture rules doc | `<the file whose layering/quality rules a spec must respect, e.g. CLAUDE.md>` |
+
+### Research and design (rnd, build)
+
+| | |
+| --- | --- |
+| Design folder | `<where design documents live, e.g. docs/design/>` |
+| Epic key pattern | `<e.g. EPIC-<N>; next id = highest across the design folder + 1>` |
+| Research sources | `<official docs first; web search allowed; sources to avoid, or (None)>` |
+| Autonomy limits | `<extra decisions rnd must always ask, e.g. "any new npm dependency over 1 MB", "anything touching payments", or (None)>` |
+| Cost ceiling | `<monthly cost above which a new service is reserved even if cheap, e.g. 0 EUR (every paid service asks)>` |
+
+### Bug fixing (fix)
+
+| | |
+| --- | --- |
+| Error sources | `<where reports come from and how to read them: a connected error tracker (e.g. Sentry connector), a log command, or (None)>` |
+| Severity scale | `P0 data loss, security, money, outage · P1 core journey broken, no workaround · P2 broken with workaround or few users · P3 cosmetic` |
+| Postmortem folder | `<e.g. docs/postmortems/, or (None)>` |
+
+### Release (release)
+
+| | |
+| --- | --- |
+| Versioning | `<semver | calver | (None)>` |
+| Version files | `<files to bump, e.g. package.json, or (None)>` |
+| Tag format | `<e.g. v<version>>` |
+| Tagging | `<"the pack may tag after the release PR merges" | "the human tags">` |
+| Changelog | `<path, e.g. CHANGELOG.md>` |
+| Migration command | `<how migrations run in a deploy, or (None)>` |
+| Migration check | `<a dry run: build the previous release's schema locally, migrate, e.g. a script; or (None)>` |
+| Staging deploy | `<command the pack may run, or "reserved" (the human deploys staging), or (None)>` |
+| Staging URL | `<URL, or (None)>` |
+| Staging test accounts | `<env var names for staging accounts, never values>` |
+| Production deploy | `<command or button and its owner. Always reserved: the pack never runs it>` |
+| Production URL | `<URL>` |
+| Health check | `<URL or command that returns healthy and the version>` |
+| Rollback | `<command, or the platform's rollback, and whether migrations roll back or forward-fix only>` |
+| End-to-end safe against staging | `<yes | no>` |
+
+### Security (security-audit)
+
+| | |
+| --- | --- |
+| Scanners | `<available, e.g. gitleaks, semgrep, npm audit, pip-audit, osv-scanner; or "install in a scratch folder">` |
+| Data classification | `<which data is personal or sensitive, e.g. customers: name, email, phone, address; or (None)>` |
+| Compliance notes | `<e.g. GDPR (EU customers), PCI handled by the payment provider; or (None)>` |
+| Audit cadence | `<e.g. before each release, monthly>` |
+
+### Retro (retro)
+
+| | |
+| --- | --- |
+| Retro folder | `<e.g. docs/retros/>` |
+| Metrics to track | `default` (the retro skill's table) or `<additional metrics>` |
+
+### Project overview (project-overview)
+
+| | |
+| --- | --- |
+| Output document | `<path of the orientation map to generate/update, e.g. ARCHITECTURE.md>` |
+| Related docs to link (not duplicate) | `<status doc, product doc, spec index — e.g. PROJECT_STATUS.md, PRODUCT.md, specs/README.md — or (None)>` |
+| Server entry point | `<file that mounts routes and starts background jobs, e.g. server/src/index.ts — or (None)>` |
+| Client entry point | `<file with top-level routing, e.g. client/src/App.tsx — or (None)>` |
+| Schema file | `<file with tables + migrations, e.g. server/src/db.ts — or (None)>` |
+| Layer folders to enumerate | `<the folders whose counts/names describe the architecture, e.g. server/src/{routes,services,repositories,adapters}, client/src/{pages,components,api,hooks,layouts}>` |
+| Adapters/integrations folder | `<folder where one file wraps one external system, e.g. server/src/adapters — or (None)>` |
+| Re-run triggers | `<the structural changes that make the overview stale: new integration, new module/route group, schema migration, new required env var, new background job — adjust to the project>` |

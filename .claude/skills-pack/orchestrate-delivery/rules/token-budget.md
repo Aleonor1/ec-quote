@@ -31,6 +31,7 @@ The budget is spent mostly inside sessions, so every brief carries the context r
 5. **Verify once per head.** The implementer runs the full test quality gate and posts the evidence table with the head SHA. QA and review re-run only the two cheap checks (`coverage_gate.py` on the committed report, `test-hygiene.sh scan`) and their own probes; they do not run the whole suite again unless the evidence is missing for that head or they have a reason to doubt it, which they state (`rules/throughput.md`).
 6. **End the turn when waiting.** A session with nothing to do ends its turn with a `ready` block. Polling and re-reading while waiting is tokens for nothing.
 7. **One push per round.** The implementer fixes every finding of a round in one push and one message, not one push per finding.
+8. **Write less code.** The implementer follows `rules/smallest-change.md`. Every line it writes is read again by QA, the UI tester, and the reviewer in every round.
 
 ## Anti-patterns
 

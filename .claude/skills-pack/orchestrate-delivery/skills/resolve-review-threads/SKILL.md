@@ -17,7 +17,7 @@ Use the operation in `bindings/PROJECT.md` → Repository. Include threads from 
 
 ### Step 2 — Judge each one
 
-A thread is a finding. Fix it test-first when it holds. Reply, on the thread, when it does not, with the reason in one or two sentences. Do not resolve a thread you have neither fixed nor answered.
+A thread is a finding, and it is judged under `rules/receiving-review.md`: read every thread first, verify each claim against the code before changing anything, and ask on the thread when one is unclear before fixing the threads related to it. Fix it test-first when it holds. Reply, on the thread, when it does not, with the reason in one or two sentences. No performative agreement in a reply: state the fix or the reason. Do not resolve a thread you have neither fixed nor answered.
 
 ### Step 3 — Resolve, then push
 

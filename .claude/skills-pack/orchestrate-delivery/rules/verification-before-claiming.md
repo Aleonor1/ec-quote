@@ -37,6 +37,24 @@ Failing, skipped, and flaky items are named with their reason. A pre-existing fa
 | The session did it | The pull request and the diff read | The session's report |
 | The criteria are met | Each criterion walked | The suite passing |
 
+## Red flags: stop and run the check
+
+- "Should", "probably", "seems to" about a result.
+- Satisfaction before evidence: "done", "perfect", "all good".
+- About to commit, push, or open a pull request without the gate run on this head.
+- Repeating a session's or a tool's success report.
+- A check on part of the change standing in for the whole.
+
+## Rationalizations
+
+| Excuse | Reality |
+| --- | --- |
+| "It should work now" | Run it |
+| "I am confident" | Confidence is not evidence |
+| "The linter passed" | The linter is not the compiler, and neither is the suite |
+| "The session said it is green" | Verify independently |
+| "Just this once" | No exceptions |
+
 ## Anti-patterns
 
 - "Should pass now" in place of output.

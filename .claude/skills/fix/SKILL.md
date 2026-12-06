@@ -50,7 +50,7 @@ When it does not reproduce after a bounded effort (the inputs from the report, t
 
 ## Step 3: Find the root cause
 
-Work from evidence, one hypothesis at a time, each with the observation that would disprove it:
+Work from evidence, one hypothesis at a time, each with the observation that would disprove it, under `rules/systematic-debugging.md` (read the whole failure, compare with working code, one change per hypothesis, three failed fixes stop the work and go to the human):
 
 - **Is it a regression?** Find a commit where it worked (a release tag, the date from the report). If there is one, turn the reproduction into a script that exits non-zero on the bug and run `git bisect run` between that commit and `origin/<base>`. The first bad commit and its diff usually name the cause.
 - **Read the history of the lines involved** (`git log -L`, `git blame`) for why they are the way they are. A line that looks wrong may be guarding something.
@@ -90,7 +90,7 @@ Render the briefs with these bug-specific instructions:
 
 | Session | Adds |
 | --- | --- |
-| Implementer | Start from the reproduction and root cause in the spec; do not re-investigate unless the evidence fails. Commit the regression test first, in its own commit, and record its red run against `origin/<base>` in the pull-request body. Smallest change that removes the cause; no refactoring beyond it. |
+| Implementer | Start from the reproduction and root cause in the spec; do not re-investigate unless the evidence fails. Commit the regression test first, in its own commit, and record its red run against `origin/<base>` in the pull-request body. Smallest change that removes the cause (`rules/smallest-change.md`); no refactoring beyond it. |
 | QA | Run the spec's reproduction verbatim on the head: the symptom must be gone. Revert the fix locally and confirm the regression test fails with the reported symptom. Probe the neighbours: the same input on the other places the cause occurred, the boundary around the failing value. |
 | UI test | When the report came from the screen, the reproduction is charter 1, replayed in the role and viewport of the report, with before (on base) and after screenshots. N/A with a reason otherwise. |
 | Review | Does the change remove the cause or mask the symptom (a `try/catch`, a null check, a retry around the real problem is a Major unless the spec says why)? Every place the cause occurs is fixed? No unrelated change? Was any existing test edited, and is that justified? |

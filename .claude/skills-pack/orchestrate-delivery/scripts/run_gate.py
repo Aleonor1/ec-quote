@@ -170,6 +170,7 @@ class Output:
             if hidden > 0:
                 sys.stdout.write(f"[run_gate: {hidden} earlier lines of {name} not shown"
                                  f"{'; full output in ' + self.fh.name if self.fh else ''}]\n")
+                sys.stdout.flush()  # text layer first, or a buffered pipe prints it after the bytes below
             for raw in self.lines:
                 sys.stdout.buffer.write(raw)
             sys.stdout.flush()

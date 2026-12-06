@@ -39,11 +39,15 @@ List the areas the change touches, in the order they must be built. An area that
 
 Run `skills/write-tests/SKILL.md` for the whole ticket before any production code. Confirm each new test fails for the reason the criterion describes.
 
+Production code written before its test is deleted, not kept as a reference or adapted while the test is written. Write the test, see it red, then write the code again from the test.
+
 When the change adds or changes something a caller can observe and `bindings/PROJECT.md` → Gates has an end-to-end command, update those flows in the same change, following `skills/write-e2e-tests/SKILL.md`. When the gate is `(None)`, say so.
 
 ### Step 5 — Implement, one area at a time
 
-Complete one testable area before starting the next. Make the smallest change that turns the tests green. Follow the repository's existing patterns for each technology.
+Complete one testable area before starting the next. Make the smallest complete change that turns the tests green, following `rules/smallest-change.md`: reuse what the repository, the standard library, or an installed dependency already does before writing new code. Follow the repository's existing patterns for each technology.
+
+A test that fails for a reason other than the missing behaviour, or any other failure nobody expected, is debugged under `rules/systematic-debugging.md`: the cause is named before a fix is written, and three failed fixes stop the work and go to the coordinator.
 
 ### Step 6 — Refactor with the tests green
 
@@ -103,9 +107,12 @@ Invoked directly: run `skills/open-pr/SKILL.md`, then message QA, UI test, revie
 
 ## Anti-patterns
 
-- Writing the implementation and then the tests.
+- Writing the implementation and then the tests, or keeping code written before its test "as a reference".
+- Changing code until an unexpected failure goes away, without naming its cause (`rules/systematic-debugging.md`).
+- Applying a review finding before checking it against the code (`rules/receiving-review.md`).
 - Interleaving areas so the diff cannot be reviewed.
 - "While I'm here" refactoring.
+- Adding a dependency, option, or abstraction no criterion needs (`rules/smallest-change.md`).
 - Reporting a gate green from a subset, or from the host when the binding says containers.
 - Continuing into the next ticket because the context is warm.
 - Editing a protected path because filing the change properly is slower.

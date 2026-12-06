@@ -2,7 +2,7 @@
 
 `skills/review-code/SKILL.md` walks these in order. A step that does not apply to the project is recorded N/A with the reason. It is not skipped silently.
 
-1. **Ticket, then diff.** Criteria first. Note anything in the diff that no criterion asks for, and anything a criterion needs that the diff does not do.
+1. **Ticket, then diff.** Criteria first. Note anything in the diff that no criterion asks for, and anything a criterion needs that the diff does not do. Code no criterion needs is a Minor under `rules/smallest-change.md`, unless it also produces a concrete failure.
 2. **Evidence.** Gate results with real output, from the commands in `bindings/PROJECT.md` → Gates. A claim with no output is a Major.
 3. **Correctness.** The change does what the criteria say, including the boundary and the error the criterion names.
 4. **Security.** Authentication, authorization, tenant or account isolation when the project has it, secrets, injection, fail-open defaults. Checked whether or not the diff looks security-relevant.

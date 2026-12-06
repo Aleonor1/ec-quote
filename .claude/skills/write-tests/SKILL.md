@@ -48,6 +48,17 @@ Record test path, what it asserts, and the criterion it covers.
 **Criterion with no test:** <which, and why, or (None)>
 ```
 
+## Rationalizations
+
+| Excuse | Reality |
+| --- | --- |
+| "Too simple to test" | Simple code breaks too, and the test takes a minute |
+| "I will test after" | A test that passes at once proves nothing: it was never seen red |
+| "Tests after reach the same goal" | Tests after answer "what does this do", tests first answer "what should it do" |
+| "I already tested it by hand" | A manual check is not recorded and does not run again |
+| "Deleting the code I wrote first is wasteful" | Keeping unverified code is the waste. Write it again from the test |
+| "This one is different, I am being pragmatic" | Test first is the pragmatic path. Stop and write the test |
+
 ## Anti-patterns
 
 - A test that asserts the design you plan to write, rather than the criterion.
